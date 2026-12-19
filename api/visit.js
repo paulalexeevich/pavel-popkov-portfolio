@@ -48,7 +48,7 @@ module.exports = async function handler(req, res) {
   ];
   if (sections.length) lines.push(`Смотрел: ${sections.join(' → ')}`);
   lines.push(`Провёл на сайте: ${formatDuration(body.durationMs)}`);
-  lines.push(`Скачал резюме: ${body.cvDownloaded ? 'да ✅' : 'нет'}`);
+  lines.push(`Пытался скачать резюме: ${body.cvDownloaded ? 'да ✅' : 'нет'}`);
 
   try {
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
