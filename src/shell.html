@@ -1345,6 +1345,11 @@ Error generating stack: `+s.message+`
         if (entry.isIntersecting && visitedSections.indexOf(id) === -1) {
           visitedSections.push(id);
           track('section_view', { section: id });
+          try {
+            var path = id === 'home' ? '/' : '/' + id;
+            history.replaceState(null, '', path);
+            if (window.va) window.va('pageview', { path: path });
+          } catch (e) {}
         }
       });
     }, { threshold: 0.4 });
