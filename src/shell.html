@@ -8,9 +8,7 @@
 <meta property="og:title" content="Pavel Popkov — Product Lead, B2B AI">
 <meta property="og:description" content="I help companies go through AI transformation to grow happy, paying customers.">
 <meta property="og:type" content="website">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/fonts.css">
 <style>
 
 /* Layout: one 880px column; sticky top bar; start page -> three sections (About, Cases, AI agents); every case and every agent is its own page, routed by hash. */
@@ -328,6 +326,8 @@ a.btn.pri { background: var(--accent); border-color: var(--accent); color: var(-
 .contact { margin-top: 64px; border-top: 2px solid var(--ink); padding-top: 24px; display: flex; flex-direction: column; gap: 12px; }
 .contact h2 { font-size: 22px; }
 .contact p { color: var(--muted); max-width: 60ch; }
+.legal-link { font-size: 12px; }
+.legal-link a { color: var(--muted); }
 .mail { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mail code { font: 500 15px var(--font-mono); background: var(--surface); border: 1px solid var(--line); padding: 8px 12px; border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
 button { font: 500 14px var(--font-body); cursor: pointer; background: var(--accent); color: var(--bg); border: 0; border-radius: 6px; padding: 9px 14px; }
@@ -709,10 +709,50 @@ h1, h2, h3 { font-weight: 700; }
 
 <!--{{AGENTS}}-->
 
+<main class="view" id="privacy" data-title="Privacy — Pavel Popkov" data-title-ru="Конфиденциальность — Павел Попков" hidden>
+  <div class="crumbs"><a href="#home"><span class="ru">← На главную</span><span class="en">← Home</span></a></div>
+  <header class="hero">
+    <h1><span class="ru">Конфиденциальность</span><span class="en">Privacy</span></h1>
+    <p class="lead"><span class="ru">Этот сайт — личное портфолио, а не продукт с пользователями. Ниже честно написано, что именно собирается при визите и почему.</span><span class="en">This site is a personal portfolio, not a product with user accounts. Below is a plain explanation of what is collected on a visit and why.</span></p>
+  </header>
+
+  <section class="section">
+    <h3><span class="ru">Что собирается</span><span class="en">What is collected</span></h3>
+    <ul>
+      <li><span class="ru">Приблизительная страна и город — по IP-адресу, определяется на сервере, сам IP не сохраняется</span><span class="en">Approximate country and city — derived from the IP address on the server; the IP itself is not stored</span></li>
+      <li><span class="ru">Источник перехода (referrer), если он есть</span><span class="en">The referring page (referrer), if any</span></li>
+      <li><span class="ru">Сколько времени вы провели на сайте и какие разделы посмотрели</span><span class="en">How long you stayed on the site and which sections you viewed</span></li>
+      <li><span class="ru">Пытались ли вы скачать резюме (CV)</span><span class="en">Whether you attempted to download the CV</span></li>
+    </ul>
+    <p class="note"><span class="ru">Сайт <b>не использует cookies</b> и не ставит на вас никакой постоянный идентификатор — данные о визите не связаны с предыдущими или будущими визитами.</span><span class="en">The site <b>does not use cookies</b> and does not assign you any persistent identifier — a visit is not linked to earlier or later visits.</span></p>
+  </section>
+
+  <section class="section">
+    <h3><span class="ru">Где это хранится</span><span class="en">Where it is stored</span></h3>
+    <ul>
+      <li><span class="ru">Запись о визите сохраняется в базе данных (Neon Postgres, регион EU)</span><span class="en">The visit record is saved to a database (Neon Postgres, EU region)</span></li>
+      <li><span class="ru">Короткое уведомление о визите также приходит мне лично в Telegram</span><span class="en">A short visit notification is also sent to me personally in Telegram</span></li>
+      <li><span class="ru">Отдельно собирается обезличенная агрегированная статистика через Vercel Web Analytics (встроенный инструмент хостинга сайта)</span><span class="en">Separately, anonymous aggregate statistics are collected via Vercel Web Analytics (the site hosting provider's built-in tool)</span></li>
+      <li><span class="ru">Шрифты на сайте захостены локально — при загрузке страницы запросы к сторонним сервисам (например, Google Fonts) не отправляются</span><span class="en">Fonts are self-hosted — loading the page does not send requests to third-party services such as Google Fonts</span></li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h3><span class="ru">Боты</span><span class="en">Bots</span></h3>
+    <p><span class="ru">Для отличия реальных визитов от автоматических используется Vercel BotID — проверка поведения запроса, а не публичный скоринг или блокировка.</span><span class="en">To tell real visits from automated ones, the site uses Vercel BotID — a request-behaviour check, not public scoring or blocking.</span></p>
+  </section>
+
+  <section class="section">
+    <h3><span class="ru">Контакты</span><span class="en">Contact</span></h3>
+    <p><span class="ru">По вопросам об этих данных — <a href="mailto:paulalexeevich@gmail.com">paulalexeevich@gmail.com</a>.</span><span class="en">For questions about this data — <a href="mailto:paulalexeevich@gmail.com">paulalexeevich@gmail.com</a>.</span></p>
+  </section>
+</main>
+
 <footer class="contact" id="contact">
   <h2><span class="ru">Контакты</span><span class="en">Contact</span></h2>
   <p><span class="ru">Базируюсь в Будапеште. Напишите, если у вас похожая задача: где цифры не сходятся или на что аналитики тратят дни.</span><span class="en">Based in Budapest. Write to me if you have a similar problem: where the numbers do not add up or what your analysts spend days on.</span></p>
   <div class="mail"><code id="m">paulalexeevich@gmail.com</code><button id="cp" type="button"><span class="ru">Копировать</span><span class="en">Copy</span></button><a class="btn" href="https://t.me/PashaRelax" target="_blank" rel="noopener"><span class="ru">Написать в Telegram</span><span class="en">Message on Telegram</span></a><a class="btn" href="cv.pdf" download><span class="ru">Скачать CV</span><span class="en">Download CV</span></a></div>
+  <p class="legal-link"><a href="#privacy"><span class="ru">Конфиденциальность</span><span class="en">Privacy</span></a></p>
 </footer>
 </div>
 
@@ -1328,7 +1368,7 @@ Error generating stack: `+s.message+`
     if (window.va) window.va('event', data ? { name: name, data: data } : { name: name });
   }
 
-  var sectionNames = { home: 'Главная', about: 'Обо мне', cases: 'Кейсы', agents: 'Агенты' };
+  var sectionNames = { home: 'Главная', about: 'Обо мне', cases: 'Кейсы', agents: 'Агенты', privacy: 'Конфиденциальность' };
   var startedAt = Date.now();
   var visitedSections = [];
   var cvDownloaded = false;
