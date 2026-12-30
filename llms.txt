@@ -1,0 +1,26 @@
+# Pavel Popkov — Product Lead, B2B AI
+
+> I help companies go through AI transformation to grow happy, paying customers: product launches, sales, data and AI agents, change at scale.
+
+## About
+
+- [About me](https://pavelpopkov.com/about): background and experience
+
+## Cases
+
+- [A product to $6M from zero](https://pavelpopkov.com/case-1): launched a crowdsourced shelf-monitoring product at Trax that grew from a zero-budget hypothesis to $6M annual revenue at 57% margin
+- [3 clients to 12 and $4M](https://pavelpopkov.com/case-2): as Sales Director for Trax Retail's Russian office, turned 3 unhappy clients into 12 happy ones and $4M in revenue
+- [Data + Agents](https://pavelpopkov.com/case-3): built a semantic layer and eval framework that makes AI data agents stable, accurate and portable across customers
+- [Computer vision for 4,000 field employees](https://pavelpopkov.com/case-4): rolled out a computer-vision shelf-audit process across 100+ cities and 4,000 field employees
+
+## AI Agents
+
+- [Data control agent](https://pavelpopkov.com/agent-1): keeps the assortment master list current automatically instead of by manual updates
+- [Diagnostic agent](https://pavelpopkov.com/agent-2): walks chains of related metrics in parallel to explain why a plan was missed
+- [Planogram agent](https://pavelpopkov.com/agent-3): builds per-store optimal assortment and layout from real shelf photos and sales data
+- [Data Connector](https://pavelpopkov.com/agent-4): matches new data sources and records against existing products, SKUs and stores
+- [Order planning agent](https://pavelpopkov.com/agent-5): reconciles marketing, sales and production forecasts down to SKU × client
+
+## Contact
+
+- [Contact](https://pavelpopkov.com/#contact): get in touch with Pavel Popkov
