@@ -2186,6 +2186,11 @@ Error generating stack: `+s.message+`
 
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
+<script>window.process = window.process || { env: { NODE_ENV: 'production' } };</script>
+<script type="module">
+  import { initBotId } from '/vendor/botid-client.mjs';
+  initBotId({ protect: [{ path: '/api/visit', method: 'POST' }] });
+</script>
 <script>
 (function () {
   function track(name, data) {
@@ -2235,11 +2240,7 @@ Error generating stack: `+s.message+`
       referrer: document.referrer || '',
     });
     try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/visit', new Blob([payload], { type: 'application/json' }));
-      } else {
-        fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: payload });
-      }
+      fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: payload });
     } catch (e) {}
   }
 
