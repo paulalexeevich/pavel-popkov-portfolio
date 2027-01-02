@@ -138,7 +138,39 @@ export async function runDigest() {
   }
 }
 
+export async function runCrawlerDigest() {
+  const visits = await sql`
+    SELECT id, bot_name, path, created_at
+    FROM crawler_visits
+    WHERE notified_at IS NULL
+    ORDER BY bot_name, created_at
+  `;
+
+  if (!visits.length) return;
+
+  const byBot = new Map();
+  for (const v of visits) {
+    if (!byBot.has(v.bot_name)) byBot.set(v.bot_name, []);
+    byBot.get(v.bot_name).push(v);
+  }
+
+  for (const [botName, botVisits] of byBot) {
+    // Isolate failures per bot for the same reason as processVisitor above.
+    try {
+      const paths = [...new Set(botVisits.map((v) => v.path))];
+      const lines = [`🤖 ${botName} заходил на pavelpopkov.com`, `Смотрел: ${paths.join(' → ')}`];
+      await sendTelegram(lines.join('\n'));
+
+      const ids = botVisits.map((v) => v.id);
+      await sql`UPDATE crawler_visits SET notified_at = now() WHERE id = ANY(${ids})`;
+    } catch (err) {
+      console.error('Failed to process crawler digest', botName, err);
+    }
+  }
+}
+
 export const POST = handleSchedule(async (metadata) => {
   console.log(`telegram-digest run ${metadata.executionId} scheduled at ${metadata.scheduledAt.toISOString()}`);
   await runDigest();
+  await runCrawlerDigest();
 });

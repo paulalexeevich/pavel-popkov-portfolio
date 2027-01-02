@@ -4,6 +4,10 @@
   "rewrites": [
     { "source": "/(.*)", "destination": "/portfolio-pavel-popkov.html" }
   ],
+  "proxy": {
+    "entrypoint": "proxy.mjs",
+    "matcher": ["/((?!fonts/|vendor/|.*\\.(?:woff2?|png|jpe?g|svg|ico|css|mjs|js)$).*)"]
+  },
   "functions": {
     "api/telegram-digest.mjs": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
