@@ -2,30 +2,24 @@ const { checkBotId } = require('botid/server');
 const { neon } = require('@neondatabase/serverless');
 
 const BOT_PATTERNS = /bot|spider|crawl|slurp|curl|wget|python-requests|python-urllib|headlesschrome|phantomjs|facebookexternalhit|whatsapp|telegrambot|slackbot|discordbot|preview|monitor|uptime|pingdom|ahrefs|semrush|mj12|dotbot/i;
+const VISITOR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_TYPES = new Set(['pageload', 'section_view', 'cv_download', 'heartbeat']);
+const MAX_EVENTS_PER_REQUEST = 20;
 
 const sql = neon(process.env.DATABASE_URL);
-
-function formatDuration(ms) {
-  const sec = Math.round((Number(ms) || 0) / 1000);
-  if (sec < 60) return `${sec} сек`;
-  const min = Math.floor(sec / 60);
-  const rem = sec % 60;
-  return `${min} мин${rem ? ' ' + rem + ' сек' : ''}`;
-}
-
-function formatSource(referrer) {
-  if (!referrer) return 'прямой заход';
-  try {
-    const host = new URL(referrer).hostname.replace(/^www\./, '');
-    return host === 'pavelpopkov.com' ? 'прямой заход' : host;
-  } catch (e) {
-    return 'прямой заход';
-  }
-}
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).end();
+    return;
+  }
+
+  const body = req.body || {};
+  const visitorId = typeof body.visitorId === 'string' ? body.visitorId : '';
+  const rawEvents = Array.isArray(body.events) ? body.events.slice(0, MAX_EVENTS_PER_REQUEST) : [];
+
+  if (!VISITOR_ID_PATTERN.test(visitorId) || !rawEvents.length) {
+    res.status(204).end();
     return;
   }
 
@@ -51,40 +45,26 @@ module.exports = async function handler(req, res) {
   const country = req.headers['x-vercel-ip-country'] || 'unknown';
   const city = req.headers['x-vercel-ip-city'] ? decodeURIComponent(req.headers['x-vercel-ip-city']) : '';
 
-  const body = req.body || {};
-  const sections = Array.isArray(body.sections) ? body.sections : [];
-  const source = formatSource(body.referrer);
-
   try {
     await sql`
-      INSERT INTO visits (country, city, referrer, sections, duration_ms, cv_downloaded, is_bot, bot_verdict)
-      VALUES (${country}, ${city}, ${body.referrer || ''}, ${sections.join(' → ')}, ${Number(body.durationMs) || 0}, ${!!body.cvDownloaded}, ${isBot}, ${botVerdict})
+      INSERT INTO visitors (id, country, city)
+      VALUES (${visitorId}, ${country}, ${city})
+      ON CONFLICT (id) DO UPDATE SET last_seen = now(), country = EXCLUDED.country, city = EXCLUDED.city
     `;
-  } catch (err) {
-    console.error('Failed to save visit', err);
-  }
 
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+    for (const ev of rawEvents) {
+      const type = ev && ALLOWED_TYPES.has(ev.type) ? ev.type : null;
+      if (!type) continue;
+      const createdAt = typeof ev.ts === 'string' && !Number.isNaN(Date.parse(ev.ts)) ? ev.ts : new Date().toISOString();
+      const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : {};
 
-  if (token && chatId) {
-    const lines = [
-      isBot ? `🤖 Похоже на бота/краулера (${botVerdict})` : '🧑 Новый визит на pavelpopkov.com',
-      `Откуда: ${country}${city ? ', ' + city : ''} · ${source}`,
-    ];
-    if (sections.length) lines.push(`Смотрел: ${sections.join(' → ')}`);
-    lines.push(`Провёл на сайте: ${formatDuration(body.durationMs)}`);
-    lines.push(`Пытался скачать резюме: ${body.cvDownloaded ? 'да ✅' : 'нет'}`);
-
-    try {
-      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text: lines.join('\n') }),
-      });
-    } catch (err) {
-      console.error('Failed to notify Telegram', err);
+      await sql`
+        INSERT INTO events (visitor_id, type, payload, country, city, is_bot, bot_verdict, created_at)
+        VALUES (${visitorId}, ${type}, ${JSON.stringify(payload)}::jsonb, ${country}, ${city}, ${isBot}, ${botVerdict}, ${createdAt})
+      `;
     }
+  } catch (err) {
+    console.error('Failed to save events', err);
   }
 
   res.status(204).end();

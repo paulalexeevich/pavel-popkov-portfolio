@@ -3,5 +3,16 @@
   "outputDirectory": ".",
   "rewrites": [
     { "source": "/(.*)", "destination": "/portfolio-pavel-popkov.html" }
-  ]
+  ],
+  "functions": {
+    "api/telegram-digest.mjs": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "telegram-digest": {
+      "schedule": "*/15 * * * *",
+      "function": "api/telegram-digest"
+    }
+  }
 }

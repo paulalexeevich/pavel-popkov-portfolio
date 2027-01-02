@@ -1,0 +1,129 @@
+import { handleSchedule } from '@vercel/schedules';
+import { neon } from '@neondatabase/serverless';
+
+const sql = neon(process.env.DATABASE_URL);
+const SESSION_GAP_MS = 30 * 60 * 1000;
+
+function formatDuration(ms) {
+  const sec = Math.round((Number(ms) || 0) / 1000);
+  if (sec < 60) return `${sec} сек`;
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${min} мин${rem ? ' ' + rem + ' сек' : ''}`;
+}
+
+function formatSource(referrer) {
+  if (!referrer) return 'прямой заход';
+  try {
+    const host = new URL(referrer).hostname.replace(/^www\./, '');
+    return host === 'pavelpopkov.com' ? 'прямой заход' : host;
+  } catch (e) {
+    return 'прямой заход';
+  }
+}
+
+function splitIntoSessions(events) {
+  const sessions = [];
+  let current = [];
+  let prevTime = null;
+  for (const ev of events) {
+    const t = new Date(ev.created_at).getTime();
+    if (prevTime !== null && t - prevTime > SESSION_GAP_MS) {
+      sessions.push(current);
+      current = [];
+    }
+    current.push(ev);
+    prevTime = t;
+  }
+  if (current.length) sessions.push(current);
+  return sessions;
+}
+
+async function sendTelegram(text) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    console.error('Telegram sendMessage failed', res.status, body);
+  }
+}
+
+async function processVisitor(visitorId, events, isReturningVisitor) {
+  const sessions = splitIntoSessions(events);
+
+  for (const session of sessions) {
+    const first = session[0];
+    const last = session[session.length - 1];
+
+    const isBot = session.some((e) => e.is_bot);
+    const botVerdicts = [...new Set(session.filter((e) => e.is_bot).map((e) => e.bot_verdict))];
+
+    const sections = [...new Set(
+      session
+        .filter((e) => e.type === 'section_view')
+        .map((e) => e.payload && e.payload.section)
+        .filter(Boolean)
+    )];
+
+    const cvDownloaded = session.some((e) => e.type === 'cv_download');
+    const pageload = session.find((e) => e.type === 'pageload');
+    const referrer = pageload && pageload.payload ? pageload.payload.referrer : '';
+    const durationMs = new Date(last.created_at).getTime() - new Date(first.created_at).getTime();
+
+    const lines = [
+      isBot
+        ? `🤖 Похоже на бота/краулера (${botVerdicts.join(', ') || 'unknown'})`
+        : isReturningVisitor
+        ? '🧑 Повторный визит на pavelpopkov.com'
+        : '🧑 Новый визит на pavelpopkov.com',
+      `Откуда: ${first.country || 'unknown'}${first.city ? ', ' + first.city : ''} · ${formatSource(referrer)}`,
+    ];
+    if (sections.length) lines.push(`Смотрел: ${sections.join(' → ')}`);
+    lines.push(`Провёл на сайте: ${formatDuration(durationMs)}`);
+    lines.push(`Пытался скачать резюме: ${cvDownloaded ? 'да ✅' : 'нет'}`);
+
+    await sendTelegram(lines.join('\n'));
+  }
+}
+
+export async function runDigest() {
+  const events = await sql`
+    SELECT id, visitor_id, type, payload, country, city, is_bot, bot_verdict, created_at
+    FROM events
+    WHERE notified_at IS NULL
+    ORDER BY visitor_id, created_at
+  `;
+
+  if (!events.length) return;
+
+  const byVisitor = new Map();
+  for (const ev of events) {
+    if (!byVisitor.has(ev.visitor_id)) byVisitor.set(ev.visitor_id, []);
+    byVisitor.get(ev.visitor_id).push(ev);
+  }
+
+  for (const [visitorId, visitorEvents] of byVisitor) {
+    const [{ seen_before: seenBefore }] = await sql`
+      SELECT EXISTS(
+        SELECT 1 FROM events WHERE visitor_id = ${visitorId} AND notified_at IS NOT NULL
+      ) AS seen_before
+    `;
+
+    await processVisitor(visitorId, visitorEvents, seenBefore);
+
+    const ids = visitorEvents.map((e) => e.id);
+    await sql`UPDATE events SET notified_at = now() WHERE id = ANY(${ids})`;
+  }
+}
+
+export const POST = handleSchedule(async (metadata) => {
+  console.log(`telegram-digest run ${metadata.executionId} scheduled at ${metadata.scheduledAt.toISOString()}`);
+  await runDigest();
+});

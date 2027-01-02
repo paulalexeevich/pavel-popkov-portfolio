@@ -721,10 +721,10 @@ h1, h2, h3 { font-weight: 700; }
     <ul>
       <li><span class="ru">Приблизительная страна и город — по IP-адресу, определяется на сервере, сам IP не сохраняется</span><span class="en">Approximate country and city — derived from the IP address on the server; the IP itself is not stored</span></li>
       <li><span class="ru">Источник перехода (referrer), если он есть</span><span class="en">The referring page (referrer), if any</span></li>
-      <li><span class="ru">Сколько времени вы провели на сайте и какие разделы посмотрели</span><span class="en">How long you stayed on the site and which sections you viewed</span></li>
+      <li><span class="ru">Сколько времени вы провели на сайте и какие разделы посмотрели (по отдельным заходам)</span><span class="en">How long you stayed on the site and which sections you viewed (per visit)</span></li>
       <li><span class="ru">Пытались ли вы скачать резюме (CV)</span><span class="en">Whether you attempted to download the CV</span></li>
     </ul>
-    <p class="note"><span class="ru">Сайт <b>не использует cookies</b> и не ставит на вас никакой постоянный идентификатор — данные о визите не связаны с предыдущими или будущими визитами.</span><span class="en">The site <b>does not use cookies</b> and does not assign you any persistent identifier — a visit is not linked to earlier or later visits.</span></p>
+    <p class="note"><span class="ru">Сайт <b>не использует cookies</b>, но хранит в <code>localStorage</code> вашего браузера случайный анонимный идентификатор — он нужен только для того, чтобы отличить повторный заход от нового. В нём нет личных данных, он не передаётся третьим лицам и удаляется вместе с данными сайта в браузере.</span><span class="en">The site <b>does not use cookies</b>, but it stores a random anonymous identifier in your browser's <code>localStorage</code> — solely to tell a returning visit apart from a new one. It carries no personal data, is not shared with third parties, and is removed along with the site's browser storage.</span></p>
   </section>
 
   <section class="section">
@@ -1369,15 +1369,38 @@ Error generating stack: `+s.message+`
   }
 
   var sectionNames = { home: 'Главная', about: 'Обо мне', cases: 'Кейсы', agents: 'Агенты', privacy: 'Конфиденциальность' };
-  var startedAt = Date.now();
-  var visitedSections = [];
-  var cvDownloaded = false;
-  var sent = false;
+
+  var VISITOR_KEY = 'pp_visitor_id';
+  var visitorId = '';
+  try { visitorId = localStorage.getItem(VISITOR_KEY) || ''; } catch (e) {}
+  if (!visitorId) {
+    visitorId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+    try { localStorage.setItem(VISITOR_KEY, visitorId); } catch (e) {}
+  }
+
+  var queue = [];
+  function queueEvent(type, payload) {
+    queue.push({ type: type, payload: payload || {}, ts: new Date().toISOString() });
+  }
+  function flush() {
+    if (!queue.length) return;
+    var batch = queue;
+    queue = [];
+    var body = JSON.stringify({ visitorId: visitorId, events: batch });
+    try {
+      fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: body });
+    } catch (e) {}
+  }
+
+  queueEvent('pageload', { referrer: document.referrer || '' });
 
   document.addEventListener('click', function (e) {
     var link = e.target.closest('a[href="cv.pdf"][download]');
     if (link) {
-      cvDownloaded = true;
+      queueEvent('cv_download');
       track('cv_download');
     }
   });
@@ -1386,7 +1409,7 @@ Error generating stack: `+s.message+`
   function trackView(id) {
     if (!id || id === 'contact' || trackedViews[id]) return;
     trackedViews[id] = true;
-    visitedSections.push(sectionNames[id] || id);
+    queueEvent('section_view', { section: sectionNames[id] || id });
     track('section_view', { section: id });
     if (id === 'home') return;
     try {
@@ -1401,24 +1424,30 @@ Error generating stack: `+s.message+`
   trackView(currentViewId());
   window.addEventListener('hashchange', function () { trackView(currentViewId()); });
 
-  function sendSummary() {
-    if (sent) return;
-    sent = true;
-    var payload = JSON.stringify({
-      durationMs: Date.now() - startedAt,
-      sections: visitedSections.map(function (id) { return sectionNames[id] || id; }),
-      cvDownloaded: cvDownloaded,
-      referrer: document.referrer || '',
-    });
-    try {
-      fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: payload });
-    } catch (e) {}
+  var HEARTBEAT_MS = 15000;
+  var heartbeatTimer = null;
+  function startHeartbeat() {
+    if (heartbeatTimer) return;
+    heartbeatTimer = setInterval(function () { queueEvent('heartbeat'); flush(); }, HEARTBEAT_MS);
+  }
+  function stopHeartbeat() {
+    if (!heartbeatTimer) return;
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') sendSummary();
+    if (document.visibilityState === 'hidden') {
+      stopHeartbeat();
+      flush();
+    } else {
+      startHeartbeat();
+    }
   });
-  window.addEventListener('pagehide', sendSummary);
+  window.addEventListener('pagehide', flush);
+
+  if (document.visibilityState !== 'hidden') startHeartbeat();
+  flush();
 })();
 </script>
 </body>
