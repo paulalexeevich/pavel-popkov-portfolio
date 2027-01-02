@@ -44,14 +44,18 @@ async function sendTelegram(text) {
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return;
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text }),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    console.error('Telegram sendMessage failed', res.status, body);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      console.error('Telegram sendMessage failed', res.status, body);
+    }
+  } catch (err) {
+    console.error('Telegram sendMessage threw', err);
   }
 }
 
@@ -114,16 +118,23 @@ export async function runDigest() {
   }
 
   for (const [visitorId, visitorEvents] of byVisitor) {
-    const [{ seen_before: seenBefore }] = await sql`
-      SELECT EXISTS(
-        SELECT 1 FROM events WHERE visitor_id = ${visitorId} AND notified_at IS NOT NULL
-      ) AS seen_before
-    `;
+    // Isolate failures per visitor (e.g. a transient Telegram API network
+    // error) so one bad send doesn't abort the whole run and leave every
+    // other visitor's events stuck unnotified until the next schedule tick.
+    try {
+      const [{ seen_before: seenBefore }] = await sql`
+        SELECT EXISTS(
+          SELECT 1 FROM events WHERE visitor_id = ${visitorId} AND notified_at IS NOT NULL
+        ) AS seen_before
+      `;
 
-    await processVisitor(visitorId, visitorEvents, seenBefore);
+      await processVisitor(visitorId, visitorEvents, seenBefore);
 
-    const ids = visitorEvents.map((e) => e.id);
-    await sql`UPDATE events SET notified_at = now() WHERE id = ANY(${ids})`;
+      const ids = visitorEvents.map((e) => e.id);
+      await sql`UPDATE events SET notified_at = now() WHERE id = ANY(${ids})`;
+    } catch (err) {
+      console.error('Failed to process visitor digest', visitorId, err);
+    }
   }
 }
 
