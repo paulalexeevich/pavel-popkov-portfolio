@@ -62,7 +62,11 @@ async function processVisitor(visitorId, events, isReturningVisitor) {
     const first = session[0];
     const last = session[session.length - 1];
 
-    const isBot = session.some((e) => e.is_bot);
+    // Majority vote rather than "any flagged event": BotID's client instrumentation
+    // loads as a deferred module script, so the very first request of a session can
+    // occasionally race ahead of it and get misclassified even for a real visitor.
+    const botCount = session.filter((e) => e.is_bot).length;
+    const isBot = botCount > session.length / 2;
     const botVerdicts = [...new Set(session.filter((e) => e.is_bot).map((e) => e.bot_verdict))];
 
     const sections = [...new Set(

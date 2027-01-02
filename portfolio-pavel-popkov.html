@@ -2316,7 +2316,15 @@ Error generating stack: `+s.message+`
   window.addEventListener('pagehide', flush);
 
   if (document.visibilityState !== 'hidden') startHeartbeat();
-  flush();
+
+  // Defer the very first flush until after DOMContentLoaded: the BotID
+  // client is loaded as a deferred module script, so sending immediately
+  // can race ahead of its fetch instrumentation and get misclassified.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', flush, { once: true });
+  } else {
+    flush();
+  }
 })();
 </script>
 </body>
