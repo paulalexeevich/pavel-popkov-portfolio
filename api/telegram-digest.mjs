@@ -59,7 +59,7 @@ async function sendTelegram(text) {
   }
 }
 
-async function processVisitor(visitorId, events, isReturningVisitor) {
+export async function processVisitor(visitorId, events, isReturningVisitor) {
   const sessions = splitIntoSessions(events);
 
   for (const session of sessions) {
@@ -85,9 +85,19 @@ async function processVisitor(visitorId, events, isReturningVisitor) {
     const referrer = pageload && pageload.payload ? pageload.payload.referrer : '';
     const durationMs = new Date(last.created_at).getTime() - new Date(first.created_at).getTime();
 
+    // No heartbeat means the tab was never visible for even one 15s tick, and a
+    // near-zero duration means every event in the session landed in the same
+    // batch. BotID can pass a real headless browser that never gets flagged as
+    // is_bot, so this catches automated traffic behaviorally instead: real
+    // engagement (even a quick one) almost always trips at least one of these.
+    const hasHeartbeat = session.some((e) => e.type === 'heartbeat');
+    const noActivity = !isBot && !hasHeartbeat && durationMs < 2000;
+
     const lines = [
       isBot
         ? `🤖 Похоже на бота/краулера (${botVerdicts.join(', ') || 'unknown'})`
+        : noActivity
+        ? '⚠️ Визит без активности (возможно, сканер/бот)'
         : isReturningVisitor
         ? '🧑 Повторный визит на pavelpopkov.com'
         : '🧑 Новый визит на pavelpopkov.com',
